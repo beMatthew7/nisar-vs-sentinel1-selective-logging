@@ -13,7 +13,7 @@ Steps
   4. variable importance of the full model (as in Flores-Anderson et al. 2026)
 
 Run:  python analysis/run_experiment.py [--min-view 2026-08-20]
-Writes analysis/results/: feature_table.csv, classification.csv, importance.csv, fig_features.png
+Writes analysis/results/: feature_table.csv, classification.csv, oof_predictions.csv, importance.csv, fig_features.png
 """
 import argparse
 from pathlib import Path
@@ -76,6 +76,9 @@ blocks = (np.floor(df.x_m / (A.block_km * 1000)).astype(int).astype(str) + "_"
 print(f"\nSpatial blocks of {A.block_km:.0f} km: {blocks.nunique()}")
 
 
+OOF = {"poly_id": df.poly_id.values, "label": df.label.values}   # out-of-fold probabilities of every model
+
+
 def evaluate(cols, name):
     X = df[cols].fillna(df[cols].median())
     proba = np.zeros(len(df))
@@ -83,6 +86,7 @@ def evaluate(cols, name):
         rf = RandomForestClassifier(500, min_samples_leaf=3, class_weight="balanced", random_state=0)
         proba[te] = rf.fit(X.iloc[tr], df.label.iloc[tr]).predict_proba(X.iloc[te])[:, 1]
     pred = proba >= 0.5
+    OOF[name] = proba
     tn, fp, fn, tp = confusion_matrix(df.label, pred).ravel()
     thr = np.quantile(proba[df.label == 0], 0.95)                        # threshold giving 5 % false alarms
     return {"model": name, "n_features": len(cols), "TP": tp, "FN": fn, "FP": fp, "TN": tn,
@@ -99,6 +103,7 @@ if have_c:
 models["placebo: L-band HH, before vs before"] = ["HH_placebo"]
 cls = pd.DataFrame([evaluate(cols, name) for name, cols in models.items() if cols])
 cls.to_csv(RES / "classification.csv", index=False)
+pd.DataFrame(OOF).to_csv(RES / "oof_predictions.csv", index=False)
 print("\nRandom Forest, change features only, spatial 5-fold CV:")
 print(cls.round(3).to_string(index=False))
 print(f"Majority-class accuracy (always 'control'): {(df.label == 0).mean():.3f}")

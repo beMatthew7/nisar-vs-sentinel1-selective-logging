@@ -14,17 +14,15 @@
 \usepackage{cite}
 \usepackage{placeins}
 
-% marks text that still has to be written (removed in the final version)
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
 \begin{document}
 
 \title{L-Band or C-Band? NISAR Versus Sentinel-1\\for Detecting Selective Logging in the Brazilian Amazon}
 
-% Author data: to be completed by the author.
-\author{\todo{First name Last name}%
-\thanks{\todo{Name} is with the Faculty of Mathematics and Computer Science, Babe\c{s}-Bolyai University, Cluj-Napoca, Romania (e-mail: \todo{e-mail}).}%
-\thanks{Code and data processing scripts: \todo{GitHub link}.}}
+\author{Matei-C\u{a}lin Botezat%
+\thanks{M.-C. Botezat is with the Faculty of Mathematics and Computer Science, Babe\c{s}-Bolyai University,
+Cluj-Napoca, Romania.}%
+\thanks{Code and data processing scripts: \texttt{https://github.com/\allowbreak beMatthew7/\allowbreak nisar-vs-sentinel1-\allowbreak selective-logging}.}}
 
 \markboth{IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing}%
 {L-Band or C-Band? NISAR Versus Sentinel-1 for Selective Logging}
@@ -38,17 +36,18 @@ systems map, and happens in the cloudiest season of the Amazon. Synthetic apertu
 clouds, but it is unclear whether the new L-band mission NISAR detects selective logging better than the
 C-band Sentinel-1 constellation that operational alert systems already use. We compare the two sensors on the
 same 88 selective-logging polygons of the Brazilian DETER system and 108 matched control polygons in
-Paragominas, Par\'a, between June and October 2026. We introduce pixel-level change features (the lower tail of
-the per-pixel before/after change and the fraction of pixels with a strong drop) that avoid the dilution of a
-sparse disturbance in polygon averages, and a validation design that keeps each control in the same spatial
-fold as its source polygon, repeats the classifier over ten random seeds and includes a placebo test. With all
-available images, a Random Forest on C-band features reaches an AUC of 0.78 and on L-band features 0.73; the
-combination reaches 0.83, significantly above L-band alone, and the placebo stays at chance (0.50). When
-Sentinel-1 is restricted to the same four dates as the NISAR cross-polarized channel, the C-band advantage
-disappears: cross-polarized L-band (AUC 0.67) is significantly better than cross-polarized C-band (0.52). The
-C-band advantage therefore comes from denser dual-polarized acquisitions, not from the wavelength, which
-suggests that dual-polarized NISAR acquisitions at every pass could outperform Sentinel-1 for selective
-logging.
+Paragominas, Par\'a, between June and October 2026. We compute the before/after change of every pixel and
+summarize it per polygon by its median, its tails and the fraction of strongly dropping pixels, which avoids
+the dilution of a sparse disturbance in polygon-level values. The validation keeps each control in the same
+spatial fold as its source polygon, repeats the Random Forest classifier over ten random seeds and includes an
+L-band HH placebo test. With all available images, C-band features reach an AUC of 0.78 and L-band features
+0.73, a difference that is not statistically significant; the combination reaches 0.83, significantly above
+L-band alone, and the placebo stays at chance (0.50). When Sentinel-1 is restricted to four dates six days
+after the four NISAR cross-polarized acquisitions, the C-band advantage disappears: cross-polarized L-band
+(AUC 0.67) is significantly better than cross-polarized C-band (0.52), with 10~km and with 20~km spatial
+blocks. In this region and season, the C-band advantage therefore appears to stem mainly from denser
+dual-polarized acquisitions rather than from the wavelength, which suggests that dual-polarized NISAR
+acquisitions at every pass could be competitive with Sentinel-1 for selective logging.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -93,9 +92,10 @@ L-band and C-band time series of the same forest to be compared at a similar res
 The question addressed in this paper is whether L-band SAR from NISAR separates selectively logged forest from
 intact forest better than C-band SAR from Sentinel-1, and why. The answer matters for operational monitoring:
 alert systems have to decide whether to add NISAR to Sentinel-1, and on which channels and acquisition
-plans the gain depends. It also matters scientifically, because the only quantitative comparisons of the two
-bands for tropical forest disturbance were made with coarse L-band data (ALOS-2 ScanSAR, 50--100~m) and for
-clear-cut deforestation rather than selective logging \cite{flores2026,balling2024}.
+plans the gain depends. It also matters scientifically, because previous quantitative comparisons of the two
+bands for tropical forest disturbance either used coarse L-band data (ALOS-2 ScanSAR, 50--100~m) for early-stage
+and clear-cut deforestation \cite{flores2026,balling2024} or single-date images for selective logging
+\cite{hethcoat2021}, rather than L-band and C-band time series at a similar resolution and revisit.
 
 \subsection{Related Work}
 \textit{Statistical change detection with C-band SAR.} Most SAR forest monitoring systems are statistical. RADD
@@ -146,8 +146,9 @@ We answer four research questions:
 \begin{itemize}
 \item \textbf{RQ1:} Does L-band (NISAR) separate selective logging from intact forest better than C-band
 (Sentinel-1) with the same features and validation?
-\item \textbf{RQ2:} Which features carry the information: the signal level, its change, or the fraction of
-affected pixels?
+\item \textbf{RQ2:} Which change features carry the logging signal: polygon-level values, the central
+per-pixel change, or its lower tail and the fraction of strongly affected pixels? Do the signal levels before
+logging reflect site differences that must be excluded?
 \item \textbf{RQ3:} Is the combination of both bands better than each band alone?
 \item \textbf{RQ4:} Does the difference between the bands persist when both have the same number of images?
 \end{itemize}
@@ -155,8 +156,9 @@ The contributions of this paper are: (1) one of the first quantitative compariso
 Sentinel-1 C-band data for selective logging; (2) pixel-level tail and fraction features for sparse
 disturbances, illustrated on synthetic data and validated on real data; (3) a validation protocol that controls
 for spatial autocorrelation, pairing of controls, classifier randomness and pre-existing site differences; and
-(4) evidence that the C-band advantage observed with all available images comes from the denser acquisitions
-and disappears at equal numbers of images.
+(4) evidence that the (non-significant) C-band advantage observed with all available images disappears when
+both bands have the same number of images, with cross-polarized L-band significantly better than
+cross-polarized C-band.
 
 \subsection{Outline}
 Section~\ref{sec:method} describes the proposed approach and its mathematical model.
@@ -179,12 +181,12 @@ Fig.~\ref{fig:workflow}.
 \begin{figure}[!t]
 \centering
 \begin{tikzpicture}[node distance=3.5mm, every node/.style={font=\footnotesize},
-  box/.style={draw, rounded corners=2pt, align=center, minimum width=7.6cm, minimum height=6mm, fill=blue!4},
+  box/.style={draw, rounded corners=2pt, align=center, text width=7.4cm, minimum height=6mm, fill=blue!4},
   arr/.style={-{Stealth[length=2mm]}}]
 \node[box] (a) {DETER selective-logging polygons + matched control polygons};
 \node[box, below=of a] (b) {NISAR (HH, HV) and Sentinel-1 (VV, VH) time series, 20~m grid};
 \node[box, below=of b] (c) {Per-pixel change $d_c(x)$ between before and after periods (Eqs.~1--3)};
-\node[box, below=of c] (d) {Polygon features: median, tails, fraction of strong drops (Eqs.~4--7)};
+\node[box, below=of c] (d) {Polygon features: median, tails, strong-drop fractions, CoV, RFDI (Eqs.~4--7)};
 \node[box, below=of d] (e) {Random Forest on change features only};
 \node[box, below=of e] (f) {Validation: paired spatial CV, 10 seeds, placebo, balanced dates};
 \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d); \draw[arr] (d) -- (e); \draw[arr] (e) -- (f);
@@ -197,10 +199,14 @@ Fig.~\ref{fig:workflow}.
 A \textit{logging} unit is a DETER polygon of class \texttt{CS\_DESORDENADO} or \texttt{CS\_GEOMETRICO}
 (disordered or geometric selective logging) whose observation date $v_u$ lies at least 12 days after the last
 image of the before period. A \textit{control} unit is a copy of a logging polygon translated randomly by
-3--15~km to a place at least 1~km from any DETER alert since 2020; it inherits the observation date of its
-source polygon, so both see the same after images. Two controls are generated per logging polygon. A pixel is
-considered forest if its smoothed cross-polarized backscatter before logging exceeds a threshold, and only
-polygons with at least 90\% forest pixels are kept.
+3--15~km to a place at least 1~km from any DETER alert since 2020 and not overlapping another control (at most 200
+random attempts per polygon); it inherits the observation date of its source polygon, so both see the same
+after images. Two controls are generated per logging polygon. For L-band, a pixel is considered forest if the
+NISAR HV backscatter of 6 July 2026 (the only HV image before logging), smoothed with a $5\times5$ boxcar,
+exceeds $-14.5$~dB; only polygons with at least 90\% forest pixels are kept. For C-band, the features are
+computed on the pixels where the mean Sentinel-1 VH backscatter of the three before images, smoothed with a
+$5\times5$ boxcar, exceeds $-15$~dB; the two masks keep almost the same number of pixels (median ratio
+0.97).
 
 \subsection{Change Model}
 Let $P_c(x,t)$ be the backscatter power of channel $c \in \{\mathrm{HH},\mathrm{HV},\mathrm{VV},\mathrm{VH}\}$
@@ -225,8 +231,13 @@ degradation indices,
 \mathrm{RFDI} = \frac{\mathrm{HH}-\mathrm{HV}}{\mathrm{HH}+\mathrm{HV}},\quad
 \mathrm{mRFDI} = \frac{\mathrm{VV}-\mathrm{VH}}{\mathrm{VV}+\mathrm{VH}},
 \end{gather}
-where $\sigma_t$ and $\mu_t$ are the temporal standard deviation and mean, computed separately on $T_b$ and
-$T_a(u)$ when the period contains at least two images.
+where $\sigma_t$ and $\mu_t$ are the temporal standard deviation and mean of the unsmoothed power, computed
+separately on $T_b$ and $T_a(u)$ when the period contains at least two images. The polygon feature is the
+difference between the polygon medians of $\mathrm{CoV}_c$ after and before; it does not exist for HV, which
+has a single before image. For NISAR, RFDI is computed per pixel from HH and HV averaged over the same
+dual-polarized dates (6 July before; 23 August, 16 September and 10 October after), so that the two channels
+are temporally aligned; for Sentinel-1, mRFDI is computed from $B_c$ and $A_c$ of VV and VH, which are
+acquired together.
 
 \subsection{Pixel-Level Change Features}
 Selective logging affects only a small part of a polygon, so a central statistic of $d_c$ over the polygon is
@@ -245,22 +256,27 @@ from controls before logging, and the levels would let the model recognize the p
 \subsection{Classifier}
 We use a Random Forest \cite{breiman2001} with 500 trees, at least three samples per leaf and balanced class
 weights, as in the reference study \cite{flores2026}; it works with small samples, needs no feature scaling and
-provides variable importance. Missing feature values are filled with the feature median.
+provides variable importance. Each channel gives six features (median, standard deviation, 10th and 90th
+percentiles of $d_c$, $f^{\mathrm{drop}}_c$, $f^{\mathrm{rise}}_c$), plus the CoV difference when it exists and
+two index features, i.e., 7 features for L-band HH, 15 for HH + HV + RFDI and 16 for VV + VH + mRFDI. Missing
+values are filled with the median of the feature computed on the training fold only.
 
 \subsection{Validation Design}
 The validation is designed to exclude explanations other than logging:
 \begin{itemize}
 \item \textit{Spatial cross-validation with pairs kept together.} Polygons are grouped by the 10~km block of
 their source logging polygon, so a polygon and its controls are always on the same side of a five-fold
-GroupKFold split.
+GroupKFold split. Because controls are moved by up to 15~km, the analysis is repeated with 20~km blocks.
 \item \textit{Repeated seeds.} The classifier is trained with ten random seeds and the mean and standard
 deviation of each metric are reported.
-\item \textit{Placebo.} The same classifier is trained on the change between two periods before logging; a
-result above chance would indicate site differences rather than logging.
+\item \textit{Placebo.} The classifier is trained on the median L-band HH change between two periods
+before logging; a result above chance would indicate site differences rather than logging.
 \item \textit{Uncertainty.} 95\% confidence intervals of the AUC and of the differences between models are
-obtained by bootstrapping whole spatial blocks (2000 resamples).
-\item \textit{Balanced comparison.} The C-band features are recomputed on the Sentinel-1 dates closest to the
-dates of the L-band cross-polarized channel, so both sensors have the same number of images.
+obtained by bootstrapping whole spatial blocks (2000 resamples) on the out-of-fold probabilities averaged
+over the ten seeds.
+\item \textit{Balanced comparison.} The C-band features are recomputed on four Sentinel-1 dates near the
+dates of the L-band cross-polarized channel, so that the cross-polarized channels of both sensors have the same
+number of images.
 \end{itemize}
 The metrics are accuracy, precision, recall, F1, the area under the ROC curve (AUC), and the detection rate at
 5\% false alarms, which is relevant for an alert system.
@@ -342,10 +358,13 @@ grey: older DETER alerts.}
 \textit{Sample.} The before period contains the images up to 20 July 2026 (HH: 3, HV: 1, Sentinel-1: 3), so
 logging polygons must have an observation date on or after 1 August 2026. Table~\ref{tab:funnel} shows how the
 final set of 88 logging polygons (81 disordered, 7 geometric; 198.6~km$^2$; median 1.21~km$^2$, median 3032
-forest pixels) and 108 controls was obtained. All logging polygons in the frame had more than 94\% forest
-before logging, whereas 34\% of the controls did not pass the 90\% forest threshold, which shows that the
-forest mask is needed. The after period contains 1--7 HH images (median 6), 0--3 HV images and 2--8
-Sentinel-1 images.
+forest pixels) and 108 controls was obtained. Fewer than $2\times181$ controls were generated because for
+some polygons no valid location was found in 200 attempts; the last step removes polygons without any valid
+forest pixel in the Sentinel-1 output. Since the filters are applied independently, the pairs are no longer
+complete (88 to 108). All logging polygons in the frame had more than 94\% forest before logging, whereas 34\%
+of the controls did not pass the 90\% forest threshold, which shows that the forest mask is needed. The after
+period contains 1--7 HH images (median 6), 0--3 HV images and 2--8 Sentinel-1 images; one logging polygon,
+observed on 14 October, has no HV image after its observation date, and its HV features are imputed.
 
 \begin{table}[!t]
 \centering
@@ -364,7 +383,7 @@ With Sentinel-1 data (final set) & \textbf{88} & \textbf{108} \\
 \end{tabular}
 \end{table}
 
-Fig.~\ref{fig:lband} shows an NISAR HV image with the DETER polygons. Forest appears bright and cleared land
+Fig.~\ref{fig:lband} shows a NISAR HV image with the DETER polygons. Forest appears bright and cleared land
 dark, but selective logging is not visible inside the polygons on a single image.
 
 \begin{figure}[!t]
@@ -378,8 +397,6 @@ dark, but selective logging is not visible inside the polygons on a single image
 \subsection{Experimental Setup}
 Five experiments were run on the same polygons:
 \begin{itemize}
-\item \textit{E0, polygon level:} one value per polygon and date (10th percentile of the pixels), compared
-before and after the observation date, relative to the regional change of the controls.
 \item \textit{E1, single features:} medians per class, AUC and Mann--Whitney test for each feature.
 \item \textit{E2, sensor comparison:} Random Forest with L-band (HH; HH + HV + RFDI) and C-band
 (VV + VH + mRFDI) change features, 7, 15 and 16 features, respectively.
@@ -387,38 +404,27 @@ before and after the observation date, relative to the regional change of the co
 \item \textit{E4, placebo:} the median HH change between the first image (24 June) and the mean of the
 other two before images, as single feature.
 \end{itemize}
+A preliminary analysis (E0) used one value per polygon and date instead of pixel-level features; it is
+summarized at the beginning of the next subsection.
 E2--E4 were evaluated first with 10~km spatial blocks and one seed, then with ten seeds, and finally with each
 control kept in the block of its source polygon (46 groups, test folds of 39--40 polygons), which is our main
-setting. The balanced comparison (B3) recomputes the Sentinel-1 features on the four acquisitions six days
+setting. In this setting, 25 of the 108 controls lie physically in a block whose polygons are tested in another
+fold, so the main setting was repeated with 20~km blocks (33 groups). The balanced comparison (B3) recomputes the Sentinel-1 features on the four acquisitions six days
 after the HV dates (12 July, 29 August, 22 September, 16 October), so that C-band has, like HV, one image
 before and at most three after, with the same forest mask. The processing was implemented in Python 3.14 with
-h5py, GeoPandas, the Earth Engine API and scikit-learn 1.9.1; the scikit-learn version is fixed because
-results from version 1.8.0 differed by up to 0.04 in accuracy.
+h5py, GeoPandas, the Earth Engine API and scikit-learn 1.9.1. Between scikit-learn versions 1.8.0 and 1.9.1 the
+AUCs changed by at most 0.01 and the ranking of the models was the same, but the accuracy at the 0.5 threshold
+changed by up to 0.04; we did not identify the cause and fixed the version in the repository.
 
 \subsection{Results on Real Data}
 
-\textit{Polygon level (E0).} With one value per polygon, the differences between logging and controls were a
-few hundredths of a decibel in all variants (Table~\ref{tab:e0}), and no logging polygon fell outside the
-5--95\% range of the controls. Selective logging is not detectable at polygon level in either band, which
-motivated the pixel-level features.
-
-\begin{table}[!t]
-\centering
-\caption{E0: Polygon-Level Effect, After Minus Before\\(34 Logging, 47 Control Polygons Common to All Variants)}
-\label{tab:e0}
-\begin{tabular}{@{}llrrrr@{}}
-\toprule
-Variant & Ch. & Logging & Control & AUC & $p$ \\
-\midrule
-L, 12 days & HH & $+0.08$ & $+0.02$ & 0.65 & 0.019 \\
-L, 12 days & HV & $+0.03$ & $-0.01$ & 0.57 & 0.28 \\
-C, 12 days & VV & $+0.17$ & $+0.12$ & 0.57 & 0.27 \\
-C, 12 days & VH & $+0.39$ & $+0.32$ & 0.61 & 0.11 \\
-C, $\approx$6 days (2 orbits) & VV & $+0.20$ & $+0.16$ & 0.58 & 0.23 \\
-C, $\approx$6 days (2 orbits) & VH & $+0.39$ & $+0.23$ & 0.65 & 0.020 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textit{Polygon level (E0).} In a preliminary analysis, we used one value per polygon and date, the 10th
+percentile of all pixels without forest mask, expressed relative to the polygon's own before mean and to the
+median change of all controls on the same date. On the 34 logging and 47 control polygons common to NISAR and
+two Sentinel-1 variants (orbit 97 alone, and orbits 97 and 170 together, about six days), the effects differed
+by at most 0.16~dB between classes (AUC 0.57--0.65), and no logging polygon fell outside the 5--95\% range of
+the controls. Because of its different statistic, reference and sample, E0 is not directly comparable with the
+following results; it is reported in the repository and motivated the pixel-level features.
 
 \textit{Single features (E1).} In both bands, logged polygons showed a larger drop of the backscatter and a
 larger fraction of strongly dropping pixels (Table~\ref{tab:e1}, Fig.~\ref{fig:features}). The C-band signal
@@ -426,8 +432,9 @@ also dropped in the controls ($-0.48$~dB), a seasonal effect common to all fores
 were small (8.7\% in VV and 2.7\% in HV, against 3.9\% and 1.5\% in the controls) and the class distributions
 overlapped substantially. The before levels already differed in L-band HV ($-10.72$ versus $-10.24$~dB,
 AUC 0.20), but not in C-band VH ($p=0.72$), which justifies excluding the levels from the classifier. The
-placebo feature differed slightly ($p=0.036$), which does not survive a Bonferroni correction for the 12
-features of Table~\ref{tab:e1}.
+placebo feature also differed slightly ($p=0.036$, AUC 0.41), which hints that some changes started before the
+first image or that the sites differ in their seasonal behavior; the Mann--Whitney tests treat the polygons as
+independent and should be read as descriptive.
 
 \begin{table}[!t]
 \centering
@@ -462,10 +469,11 @@ bottom: C-band.}
 \end{figure}
 
 \textit{Classification (E2--E4).} Table~\ref{tab:clf} gives the results of the main setting. C-band reached
-an AUC of 0.778 and L-band 0.728; the combination reached 0.825 and the highest detection rate at 5\% false
+an AUC of 0.778 and L-band 0.727; the combination reached 0.825 and the highest detection rate at 5\% false
 alarms (39\%). The placebo stayed at chance (AUC 0.503). The standard deviations over seeds were at most 0.003
 for the AUC and 0.01 for the accuracy, and the ranking C + L $>$ C $>$ L was the same in every seed and in
-all three validation settings (last column). The most important features of the C + L model were
+all four validation settings (last column). With 20~km blocks, L-band dropped to 0.683 while C-band stayed at
+0.767, and the placebo fell slightly below chance (0.439). The most important features of the C + L model were
 HV\_diff\_p10, VV\_diff, mRFDI\_diff, VV\_diff\_p10 and VV\_diff\_p90.
 
 \begin{table*}[!t]
@@ -476,65 +484,70 @@ Mean $\pm$ Standard Deviation Over 10 Seeds. Majority-Class Accuracy: 0.551}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
-Model (features) & Accuracy & Precision & Recall & F1 & AUC & Det.\ at 5\% FAR & AUC: 1 seed / 10 seeds / pairs \\
+Model (features) & Accuracy & Precision & Recall & F1 & AUC & Det.\ at 5\% FAR & AUC: 1 seed / 10 seeds / pairs / 20 km \\
 \midrule
-L: HH (7) & $0.612\pm0.009$ & $0.560\pm0.010$ & $0.632\pm0.012$ & $0.594\pm0.009$ & $0.681\pm0.002$ & $0.26\pm0.02$ & 0.675 / 0.674 / 0.681 \\
-L: HH + HV + RFDI (15) & $0.663\pm0.007$ & $0.608\pm0.008$ & $0.702\pm0.017$ & $0.651\pm0.009$ & $0.728\pm0.002$ & $0.23\pm0.02$ & 0.724 / 0.719 / 0.728 \\
-C: VV + VH + mRFDI (16) & $0.719\pm0.004$ & $0.689\pm0.006$ & $0.684\pm0.009$ & $0.686\pm0.005$ & $0.778\pm0.002$ & $0.28\pm0.03$ & 0.767 / 0.769 / 0.778 \\
-C + L (31) & $\mathbf{0.731\pm0.006}$ & $0.699\pm0.007$ & $0.702\pm0.012$ & $\mathbf{0.701\pm0.008}$ & $\mathbf{0.825\pm0.003}$ & $\mathbf{0.39\pm0.03}$ & 0.808 / 0.807 / 0.825 \\
-Placebo, L HH (1) & $0.526\pm0.010$ & $0.475\pm0.009$ & $0.547\pm0.016$ & $0.508\pm0.011$ & $0.503\pm0.003$ & $0.09\pm0.01$ & 0.526 / 0.530 / 0.503 \\
+L: HH (7) & $0.612\pm0.009$ & $0.560\pm0.010$ & $0.632\pm0.012$ & $0.594\pm0.009$ & $0.681\pm0.002$ & $0.26\pm0.02$ & 0.675 / 0.674 / 0.681 / 0.668 \\
+L: HH + HV + RFDI (15) & $0.663\pm0.008$ & $0.608\pm0.008$ & $0.702\pm0.018$ & $0.652\pm0.010$ & $0.727\pm0.002$ & $0.23\pm0.02$ & 0.724 / 0.719 / 0.727 / 0.683 \\
+C: VV + VH + mRFDI (16) & $0.719\pm0.004$ & $0.689\pm0.006$ & $0.684\pm0.009$ & $0.686\pm0.005$ & $0.778\pm0.002$ & $0.28\pm0.03$ & 0.767 / 0.769 / 0.778 / 0.767 \\
+C + L (31) & $\mathbf{0.731\pm0.007}$ & $0.699\pm0.007$ & $0.703\pm0.013$ & $\mathbf{0.701\pm0.009}$ & $\mathbf{0.825\pm0.003}$ & $\mathbf{0.39\pm0.03}$ & 0.808 / 0.807 / 0.825 / 0.789 \\
+Placebo, L HH (1) & $0.526\pm0.010$ & $0.475\pm0.009$ & $0.547\pm0.016$ & $0.508\pm0.011$ & $0.503\pm0.003$ & $0.09\pm0.01$ & 0.526 / 0.530 / 0.503 / 0.439 \\
 \bottomrule
 \end{tabular}}
 \end{table*}
 
-\textit{Balanced comparison (B3).} When Sentinel-1 was restricted to the four dates of the HV channel, the
-C-band AUC dropped from 0.778 to 0.671 and cross-polarized C-band (VH) fell to chance (0.523), whereas
-cross-polarized L-band (HV) kept an AUC of 0.673 (Table~\ref{tab:b3}, Fig.~\ref{fig:auc}). The block bootstrap
-intervals of the differences (Table~\ref{tab:diff}) show that, with all images, the advantage of C over L is
-not significant and the gain of C + L over L is; with equal numbers of images, L-band HV is significantly
-better than C-band VH, and the loss of C-band from 12 to 4 dates is significant.
+\textit{Balanced comparison (B3).} When Sentinel-1 was restricted to four dates six days after the HV dates,
+the C-band AUC dropped from 0.778 to 0.671 and cross-polarized C-band (VH) fell to chance (0.523), whereas
+cross-polarized L-band (HV) kept an AUC of 0.672 (Table~\ref{tab:b3}, Fig.~\ref{fig:auc}). The full four-date
+C-band model (0.671) performed like L-band HV alone; the full L-band model still uses all HH dates. The block
+bootstrap intervals (Table~\ref{tab:diff}) show that, with all images, the advantage of C over L is not
+significant and the gain of C + L over L is; with equal numbers of images, L-band HV is significantly better
+than C-band VH, and the loss of C-band from 12 to 4 dates is significant, both with 10~km and with 20~km
+blocks. The gain of C + L over C alone is significant with 10~km blocks but not with 20~km blocks.
 
 \begin{table}[!t]
 \centering
 \caption{B3: Balanced Comparison, Pairs Kept Together, Mean Over 10 Seeds}
 \label{tab:b3}
-\begin{tabular}{@{}lcccc@{}}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Model & Images (before / after) & AUC & Acc. & Det. 5\% \\
+Model & Images (before / after) & AUC & Acc. & Det. 5\% & AUC 20 km \\
 \midrule
-L: HV only & 1 / $\leq$3 & 0.673 & 0.633 & 0.11 \\
-C: VH only, 4 dates & 1 / $\leq$3 & 0.523 & 0.515 & 0.05 \\
-L: HH + HV + RFDI & HH 3 / $\leq$7 & 0.728 & 0.663 & 0.23 \\
-C: full, 4 dates & 1 / $\leq$3 & 0.671 & 0.644 & 0.10 \\
-C: full, 12 dates & 3 / $\leq$8 & 0.778 & 0.719 & 0.28 \\
-C (4 dates) + L & -- & 0.754 & 0.679 & 0.29 \\
+L: HV only & 1 / $\leq$3 & 0.672 & 0.633 & 0.10 & 0.665 \\
+C: VH only, 4 dates & 1 / $\leq$3 & 0.523 & 0.515 & 0.05 & 0.472 \\
+L: HH + HV + RFDI & HH 3 / $\leq$7 & 0.727 & 0.663 & 0.23 & 0.683 \\
+C: full, 4 dates (14 features) & 1 / $\leq$3 & 0.671 & 0.644 & 0.10 & 0.648 \\
+C: full, 12 dates & 3 / $\leq$8 & 0.778 & 0.719 & 0.28 & 0.767 \\
+C (4 dates) + L & -- & 0.754 & 0.678 & 0.29 & 0.720 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{table}[!t]
 \centering
-\caption{AUC Differences With 95\% Block-Bootstrap Intervals (Seed 0)}
+\caption{AUC Differences With 95\% Block-Bootstrap Intervals (Out-of-Fold Probabilities Averaged Over 10 Seeds)}
 \label{tab:diff}
-\begin{tabular}{@{}lrc@{}}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
 \toprule
-Comparison & $\Delta$AUC & 95\% interval \\
+Comparison & 10~km blocks & 20~km blocks \\
 \midrule
-C $-$ L (all images) & $+0.049$ & $[-0.044,\ +0.161]$ \\
-(C + L) $-$ C & $+0.045$ & $[-0.000,\ +0.082]$ \\
-(C + L) $-$ L & $+0.094$ & $[+0.026,\ +0.174]$ \\
-C VH (4 dates) $-$ L HV & $-0.155$ & $[-0.273,\ -0.003]$ \\
-C full (4 dates) $-$ L full & $-0.058$ & $[-0.162,\ +0.073]$ \\
-C full: 12 dates $-$ 4 dates & $+0.107$ & $[+0.039,\ +0.171]$ \\
+C $-$ L (all images) & $+0.051\ [-0.044, +0.164]$ & $+0.084\ [-0.037, +0.214]$ \\
+(C + L) $-$ C & $+0.048\ [+0.004, +0.083]$ & $+0.021\ [-0.031, +0.070]$ \\
+(C + L) $-$ L & $+0.098\ [+0.033, +0.177]$ & $+0.105\ [+0.022, +0.192]$ \\
+C VH (4 dates) $-$ L HV & $-0.150\ [-0.266, -0.008]$ & $-0.195\ [-0.270, -0.077]$ \\
+C full (4 dates) $-$ L full & $-0.056\ [-0.160, +0.072]$ & $-0.036\ [-0.146, +0.109]$ \\
+C full: 12 dates $-$ 4 dates & $+0.106\ [+0.042, +0.170]$ & $+0.120\ [+0.045, +0.191]$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.88\textwidth]{figures/auc.png}
-\caption{AUC with 95\% block-bootstrap intervals (seed 0, pairs kept together). (a) All available images.
-(b) Balanced comparison: C-band recomputed on the four dates of the L-band HV channel. Dashed line: chance.}
+\caption{AUC with 95\% block-bootstrap intervals (10~km blocks, pairs kept together, probabilities averaged over
+10 seeds). (a) All available images. (b) Balanced comparison: C-band recomputed on four dates six days after the
+L-band HV dates. Dashed line: chance.}
 \label{fig:auc}
 \end{figure*}
 
@@ -542,12 +555,107 @@ C full: 12 dates $-$ 4 dates & $+0.107$ & $[+0.039,\ +0.171]$ \\
 % ================================================================ IV. RESULTS AND DISCUSSION
 \section{Results and Discussion}
 \label{sec:results}
-\todo{Interpretation, comparison with existing approaches, answers to RQ1--RQ4, threats to validity.}
+
+\subsection{Answers to the Research Questions}
+\textit{RQ1 (L-band versus C-band).} With all available images, C-band separated selective logging from intact
+forest slightly better than L-band (AUC 0.778 versus 0.727), in every seed and validation setting, but the
+difference is not significant (95\% interval $[-0.044, +0.164]$ with 10~km blocks, $[-0.037, +0.214]$ with
+20~km blocks). The hypothesis that L-band is better is therefore not supported when each sensor is used with
+all of its images.
+
+\textit{RQ4 (equal numbers of images).} The picture changes when the number of images is equalized. With four
+dates, C-band lost 0.106 AUC (significant), and its cross-polarized channel fell to chance, whereas the L-band
+cross-polarized channel kept an AUC of 0.672; the difference between HV and VH is significant with 10~km and
+with 20~km blocks. This result concerns the cross-polarized channels: on four dates, the full C-band model
+(VV + VH + mRFDI) performed like L-band HV alone (0.671 versus 0.672), and a full L-band model restricted to four
+HH dates was not evaluated. In the study period, Sentinel-1 acquired VV and VH on 12 dates, while HV was
+available on only 4 of the 10 usable NISAR dates, with a single image before logging. The C-band advantage of
+RQ1 therefore appears to come mainly from the acquisition plan rather than from the wavelength. A plausible
+physical explanation, which this study does not test directly, is that C-band cross-polarized backscatter comes
+mostly from leaves and small branches of the upper canopy, which vary with the season, whereas L-band
+backscatter also comes from large branches and trunks, whose removal persists.
+
+\textit{RQ2 (which features).} Polygon-level values did not detect logging (E0), whereas pixel-level change
+features did, so most of the gain comes from computing the change per pixel on forest pixels before summarizing
+it. On real data, the median of the per-pixel change was among the strongest single features (VV\_diff and
+HV\_diff, AUC 0.24 and 0.26), together with the lower tail (HV\_diff\_p10, AUC 0.25, the most important feature
+of the C + L model) and the fractions of strongly dropping pixels (AUC 0.70--0.73). The synthetic example shows
+when the fraction is preferable to the median: when the seasonal change varies between polygons more than the
+effect of logging. The levels before logging differed between logged and control forests in L-band HV
+(AUC 0.20), which confirms that using them would have measured the place rather than the logging.
+
+\textit{RQ3 (combination).} Combining the bands gave the highest AUC (0.825) and detection rate at 5\% false
+alarms (39\%). The gain over L-band alone is significant with both block sizes (+0.098 and +0.105); the gain over
+C-band alone is significant with 10~km blocks (+0.048) but not with 20~km blocks (+0.021), so the two bands are
+at most partly complementary.
+
+\subsection{Comparison With Existing Approaches}
+Our L-band versus C-band ranking at equal numbers of images agrees with Flores-Anderson \textit{et al.}
+\cite{flores2026}, who found L-band clearly better for early deforestation (72.8\% versus 56.5\%), while the
+ranking with all images agrees with the operational choice of dense C-band time series
+\cite{reiche2021,doblas2023}. Both observations are compatible if the number of acquisitions is taken into
+account, although our evidence for this is limited to the cross-polarized channels. The benefit of combining the bands agrees with Balling \textit{et al.} \cite{balling2024}, who
+obtained 78.9\% producer's accuracy with ALOS-2 and Sentinel-1 together against 40.8\% and 63.3\% separately.
+The weak polygon-level signal agrees with Hethcoat \textit{et al.} \cite{hethcoat2021}, for whom selective
+logging required a time-series approach.
+
+The absolute performance is lower than that of operational or deep-learning systems: RADD reached a
+producer's accuracy of 60.2\% on Amazon sites \cite{reiche2024}, and InterFormer localized 92.65\% of felling
+gaps \cite{huang2026}, whereas our best model detects 39\% of the logged polygons at 5\% false alarms. These
+numbers are not directly comparable, because the units (alert events, felling gaps, whole polygons), the
+reference data and the number of images differ. Our aim was not a new detector but a controlled comparison of
+the two bands with the same features, polygons and validation, which existing studies do not provide.
+
+\subsection{Validity of the Conclusions}
+Several elements support the internal validity of the results. The controls have the same shape and
+observation date as the logging polygons, the placebo stays at chance with 10~km blocks, the ranking of the
+models is identical in all seeds and in all validation settings, keeping each control in the fold of its source
+polygon did not reduce the AUC, missing values are imputed within the training folds, and the synthetic example
+reproduces the pattern observed on real data. The main threats are the following.
+\begin{itemize}
+\item \textit{Labels.} The DETER observation date is an upper bound of the logging date, so some logging may
+have started before the first image; DETER also misses part of the logging, so some controls may be degraded.
+\item \textit{Forest mask.} For L-band HV, the 6 July image is both the forest mask and the only before image.
+Selecting pixels above a threshold on that image may push the HV change of the surviving pixels downward by
+regression to the mean, more in logged polygons, whose HV level is closer to the threshold. This could inflate
+the HV features and the HV versus VH difference of RQ4; an independent mask (e.g., PRODES, MapBiomas or Global
+Forest Change) is needed to exclude it.
+\item \textit{Balanced comparison.} The four Sentinel-1 dates are six days after the HV dates, C-band has a
+single before image, other four-date subsets were not tested, the two sensors have different numbers of looks,
+hence different residual speckle, and the full L-band model keeps all HH dates.
+\item \textit{Threshold.} The threshold $\tau = 1.5$~dB is fixed and applied to the uncentered change, although
+the speckle of $d_c$ depends on the channel and on the numbers of images, and the seasonal shift differs between
+channels; the fractions are therefore comparable within a channel but not across channels.
+\item \textit{Placebo.} The placebo uses a single L-band HH feature; a multi-feature placebo and a C-band
+placebo are still missing. With 20~km blocks it fell slightly below chance (0.439).
+\item \textit{Spatial dependence.} With 10~km blocks, 25 of the 108 controls lie in a block tested in another
+fold. With 20~km blocks the conclusions were unchanged, but the L-band AUC decreased from 0.727 to 0.683, which
+suggests that the L-band signal is more site-dependent or needs more training data.
+\item \textit{Generality.} The study covers one region, one season and 196 polygons, with provisional NISAR
+products; the confidence intervals are wide.
+\item \textit{Software.} The accuracy depends on the scikit-learn version (up to 0.04 between versions 1.8.0 and
+1.9.1), whereas the AUCs and the ranking of the models do not; the version is fixed in the repository.
+\end{itemize}
 
 % ================================================================ V. CONCLUSION
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
-\todo{Conclusions and future research directions.}
+We compared NISAR L-band and Sentinel-1 C-band SAR for the detection of selective logging on 88 DETER
+polygons and 108 matched controls in the Brazilian Amazon. Change features computed per pixel on forest pixels
+detected a disturbance that polygon-level values hide. With all available images, C-band performed slightly
+but not significantly better than L-band, and the combination of the two bands performed best, significantly
+better than L-band alone. When the cross-polarized channels of both bands had the same number of images, the
+C-band advantage disappeared and L-band HV was significantly better than C-band VH. Within the limits of one
+region, one season, 196 polygons and provisional NISAR products, this suggests that the value of NISAR for
+selective logging depends mainly on its acquisition plan: dual-polarized acquisitions at every pass would give
+L-band the revisit that currently makes Sentinel-1 competitive.
+
+Future work will (i) repeat the analysis with an independent forest mask, (ii) add multi-feature placebos for
+both bands, other four-date Sentinel-1 subsets and a full L-band model restricted to the dual-polarized dates,
+(iii) compare the results with the operational RADD alerts on the same polygons, (iv) extend the study to more
+NISAR frames, seasons and regions such as Mato Grosso, where most DETER selective-logging alerts are found,
+(v) use logging inventories with known felling dates as reference, and (vi) apply time-series deep-learning
+models at pixel level to both bands once longer NISAR series are available.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

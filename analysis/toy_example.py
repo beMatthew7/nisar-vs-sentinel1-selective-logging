@@ -115,11 +115,19 @@ ax[1, 0].set_xlabel("d [dB]"); ax[1, 0].set_ylabel("pixels"); ax[1, 0].legend(fr
 
 names = ["median_d", "p10_d", "frac_drop"]
 x = np.arange(3)
-ax[1, 1].bar(x - 0.2, [f_c[k] for k in names], 0.4, color="#9a9a9a", label="control")
-ax[1, 1].bar(x + 0.2, [f_l[k] for k in names], 0.4, color="#d1495b", label="logging")
+db_feats = ["median_d", "p10_d"]                                      # left axis, dB
+ax[1, 1].bar(x[:2] - 0.2, [f_c[k] for k in db_feats], 0.4, color="#9a9a9a", label="control")
+ax[1, 1].bar(x[:2] + 0.2, [f_l[k] for k in db_feats], 0.4, color="#d1495b", label="logging")
 ax[1, 1].axhline(0, c="k", lw=0.8); ax[1, 1].set_xticks(x); ax[1, 1].set_xticklabels(names)
-ax[1, 1].set_title("e) polygon features (dB; frac_drop as fraction)", loc="left", fontsize=10)
-ax[1, 1].legend(frameon=False)
+ax[1, 1].set_ylabel("dB")
+ax2 = ax[1, 1].twinx()                                               # right axis, fraction of pixels
+ax2.bar(x[2] - 0.2, f_c["frac_drop"], 0.4, color="#9a9a9a", hatch="//", edgecolor="w")
+ax2.bar(x[2] + 0.2, f_l["frac_drop"], 0.4, color="#d1495b", hatch="//", edgecolor="w")
+ax2.set_ylabel("frac_drop (hatched, right axis)"); ax2.set_ylim(0, max(f_l["frac_drop"], f_c["frac_drop"]) * 1.3)
+ax2.spines[["top"]].set_visible(False)
+ax[1, 1].axvline(1.5, c="grey", lw=0.6, ls=":")
+ax[1, 1].set_title("e) polygon features", loc="left", fontsize=10)
+ax[1, 1].legend(frameon=False, loc="lower left")
 
 ax[1, 2].bar(x, [abs(auc[k] - 0.5) * 2 for k in names], color="#1f3864")
 for i, k in enumerate(names):
@@ -127,7 +135,8 @@ for i, k in enumerate(names):
 ax[1, 2].set_xticks(x); ax[1, 2].set_xticklabels(names); ax[1, 2].set_ylim(0, 1.1)
 ax[1, 2].set_ylabel("separation |2·AUC − 1|")
 ax[1, 2].set_title("f) 30 logging vs 30 control polygons", loc="left", fontsize=10)
-for a in ax[1]:
+for a in (ax[1, 0], ax[1, 2]):
     a.spines[["top", "right"]].set_visible(False)
+ax[1, 1].spines[["top"]].set_visible(False)
 fig.savefig(RES / "toy_example.png", dpi=150, bbox_inches="tight")
 print("\nSaved results/toy_example.png, results/toy_example.csv")

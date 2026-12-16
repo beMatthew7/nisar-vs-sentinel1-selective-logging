@@ -33,7 +33,10 @@ RES = HERE / "results"
 ap = argparse.ArgumentParser()
 ap.add_argument("shp", help="DETER shapefile (to find the source polygon of every control)")
 ap.add_argument("--seeds", type=int, default=10)
+ap.add_argument("--block-km", type=float, default=10, help="size of the spatial blocks")
 A = ap.parse_args()
+BLOCK = A.block_km * 1000
+TAG = "" if A.block_km == 10 else f"_b{A.block_km:g}"     # suffix of the output files
 
 CHANGE = ("_diff", "_diff_p10", "_diff_p90", "_diff_std", "_frac_drop", "_frac_rise")
 
@@ -53,7 +56,7 @@ source = dict(zip(controls.poly_id, controls.source))
 df["source"] = [pid if pid.startswith("P") else source.get(pid) for pid in df.poly_id]
 cen = logging.to_crs(32722).geometry.centroid
 src_xy = dict(zip(logging.poly_id, zip(cen.x, cen.y)))
-df["group"] = [f"{int(src_xy[s][0] // 10000)}_{int(src_xy[s][1] // 10000)}" for s in df.source]
+df["group"] = [f"{int(src_xy[s][0] // BLOCK)}_{int(src_xy[s][1] // BLOCK)}" for s in df.source]
 folds = list(GroupKFold(5).split(df, y, groups=df.group))
 print(f"{int(y.sum())} logging, {int((y == 0).sum())} control, {df.group.nunique()} blocks")
 print("C-band 4 dates: images before", sorted(df.C4_S1_n_bef.unique()), "after", sorted(df.C4_S1_n_aft.unique()))
@@ -82,11 +85,13 @@ for k, v in models.items():
 
 
 def oof(c, seed):
-    X = df[c].fillna(df[c].median())
+    X = df[c]
     p = np.zeros(len(df))
     for tr, te in folds:
+        med = X.iloc[tr].median()                                    # imputation fitted on the training fold only
         rf = RandomForestClassifier(500, min_samples_leaf=3, class_weight="balanced", random_state=seed, n_jobs=-1)
-        p[te] = rf.fit(X.iloc[tr], y[tr]).predict_proba(X.iloc[te])[:, 1]
+        rf.fit(X.iloc[tr].fillna(med), y[tr])
+        p[te] = rf.predict_proba(X.iloc[te].fillna(med))[:, 1]
     return p
 
 
@@ -99,22 +104,22 @@ def metrics(p):
             "detection_at_5%FAR": (p[y == 1] > thr).mean()}
 
 
-rows, P0 = [], {}
+rows, PSUM = [], {}
 for seed in range(A.seeds):
     for name, c in models.items():
         p = oof(c, seed)
-        if seed == 0:
-            P0[name] = p
+        PSUM[name] = PSUM.get(name, 0) + p
         rows.append({"seed": seed, "model": name, "n_features": len(c), **metrics(p)})
     print(f"seed {seed} done")
 runs = pd.DataFrame(rows)
-runs.to_csv(RES / "b3_runs.csv", index=False)
+runs.to_csv(RES / f"b3_runs{TAG}.csv", index=False)
 M = ["accuracy", "F1", "AUC", "detection_at_5%FAR"]
 summ = runs.groupby("model", sort=False)[M].agg(["mean", "std"])
 summ.columns = [f"{m}_{s}" for m, s in summ.columns]
-summ.to_csv(RES / "b3_summary.csv")
+summ.to_csv(RES / f"b3_summary{TAG}.csv")
 
-# ---------------------------------------------------------------- bootstrap over blocks (seed 0)
+# ---------------------------------------------------------------- bootstrap over blocks, on the mean probability of all seeds
+PM = {k: v / A.seeds for k, v in PSUM.items()}
 pairs = [("C VH only, 4 dates", "L HV only"), ("C full, 4 dates", "L HH + HV + RFDI"),
          ("C full, 12 dates", "C full, 4 dates"), ("C 4 dates + L", "L HH + HV + RFDI")]
 members = [np.array(ix) for ix in df.groupby("group").indices.values()]
@@ -125,21 +130,21 @@ for _ in range(2000):
     if y[i].min() == y[i].max():
         continue
     for k in models:
-        boot[k].append(roc_auc_score(y[i], P0[k][i]))
+        boot[k].append(roc_auc_score(y[i], PM[k][i]))
 B = pd.DataFrame(boot)
-out = [{"quantity": f"AUC {k}", "value": roc_auc_score(y, P0[k]), "lo": B[k].quantile(.025), "hi": B[k].quantile(.975)}
+out = [{"quantity": f"AUC {k}", "value": roc_auc_score(y, PM[k]), "lo": B[k].quantile(.025), "hi": B[k].quantile(.975)}
        for k in models]
 for a, b in pairs:
     d = B[a] - B[b]
-    out.append({"quantity": f"AUC [{a}] - [{b}]", "value": roc_auc_score(y, P0[a]) - roc_auc_score(y, P0[b]),
+    out.append({"quantity": f"AUC [{a}] - [{b}]", "value": roc_auc_score(y, PM[a]) - roc_auc_score(y, PM[b]),
                 "lo": d.quantile(.025), "hi": d.quantile(.975)})
 out = pd.DataFrame(out)
-out.to_csv(RES / "b3_bootstrap.csv", index=False)
+out.to_csv(RES / f"b3_bootstrap{TAG}.csv", index=False)
 
 print(f"\nB3, pairs kept together, {A.seeds} seeds. Mean +- std over seeds:")
 for name in models:
     r = runs[runs.model == name]
     print(f"  {name:20s}" + "  ".join(f"{m} {r[m].mean():.3f}+-{r[m].std():.3f}" for m in ["accuracy", "AUC", "detection_at_5%FAR"]))
-print("\n95 % intervals, bootstrap over blocks (seed 0):")
-print(out.round(3).to_string(index=False))
+print("\n95 % intervals, bootstrap over blocks (mean of all seeds):")
+print(out.round(4).to_string(index=False))
 print("\nSaved results/b3_runs.csv, b3_summary.csv, b3_bootstrap.csv")
